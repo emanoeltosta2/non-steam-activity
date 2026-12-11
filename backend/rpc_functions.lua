@@ -98,7 +98,8 @@ local function official_artwork(appid)
     for _, entry in ipairs(entries) do
         if entry.is_file then
             local name = tostring(entry.name or ""):lower()
-            if name == "library_600x900.jpg" or name == "library_600x900.png" then
+            if name == "library_capsule.jpg" or name == "library_capsule.png"
+                or name == "library_600x900.jpg" or name == "library_600x900.png" then
                 artwork.capsule = entry.path
             elseif name == "library_hero.jpg" or name == "library_hero.png" then
                 artwork.hero = entry.path

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.4
+
+- Allow five minutes for Steam to launch the Lua Tools game before the activity monitor times out.
+
+## 1.0.3
+
+- Copy cached Steam artwork to the hidden monitor shortcut before launch.
+- Recognize `library_capsule` cache filenames and bound Steam artwork API work.
+
+## 1.0.2
+
+- Preserve immediate game launching while activity-monitor setup runs independently.
+- Skip Steam artwork URL methods unavailable in newer Steam clients.
+- Keep artwork application asynchronous and bounded.
+
 ## 1.0.0
 
 - Respect the original game's Steam Private setting before creating or starting its activity helper.

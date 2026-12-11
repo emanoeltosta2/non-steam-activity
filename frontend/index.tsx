@@ -28,9 +28,9 @@ const SHORTCUT_LOW_BITS = 33554432n;
 type SharedShortcutCache = { appId: number; runGameId: string };
 type CollectionStore = { SetAppsAsHidden?: (appIds: number[], hidden: boolean) => void };
 type SteamUrlStore = {
-  BuildCachedLibraryAssetURL(appId: number, filename: string, cacheVersion: number): string;
-  BuildLegacyCachedLibraryAssetURL(appId: number, filename: string, cacheVersion: number): string;
-  BuildLibraryAssetURL(appId: number, filename: string, modifiedTime: number): string;
+  BuildCachedLibraryAssetURL?: (appId: number, filename: string, cacheVersion: number) => string;
+  BuildLegacyCachedLibraryAssetURL?: (appId: number, filename: string, cacheVersion: number) => string;
+  BuildLibraryAssetURL?: (appId: number, filename: string, modifiedTime: number) => string;
 };
 type SteamRunGame = (appId: string, launchOptions: string, param2: number, launchSource: number) => unknown;
 
@@ -252,11 +252,17 @@ async function syncShortcutArtwork(sourceAppId: number, shortcutAppId: number) {
   ];
 
   for (const asset of assets) {
-    const image = await fetchLibraryAsset([
-      urlStore.BuildCachedLibraryAssetURL(sourceAppId, asset.filename, cacheVersion),
-      urlStore.BuildLegacyCachedLibraryAssetURL(sourceAppId, asset.legacy, cacheVersion),
-      urlStore.BuildLibraryAssetURL(sourceAppId, asset.filename, modifiedTime),
-    ]);
+    const urls: string[] = [];
+    if (typeof urlStore.BuildCachedLibraryAssetURL === 'function') {
+      urls.push(urlStore.BuildCachedLibraryAssetURL(sourceAppId, asset.filename, cacheVersion));
+    }
+    if (typeof urlStore.BuildLegacyCachedLibraryAssetURL === 'function') {
+      urls.push(urlStore.BuildLegacyCachedLibraryAssetURL(sourceAppId, asset.legacy, cacheVersion));
+    }
+    if (typeof urlStore.BuildLibraryAssetURL === 'function') {
+      urls.push(urlStore.BuildLibraryAssetURL(sourceAppId, asset.filename, modifiedTime));
+    }
+    const image = await fetchLibraryAsset(urls);
     await apps.SetCustomArtworkForApp(shortcutAppId, image.base64, image.imageType, asset.type);
     apps.ReportLibraryAssetCacheMiss?.(shortcutAppId, asset.type);
   }
@@ -295,7 +301,7 @@ function configureMonitorShortcut(appId: number, gameName: string, launcher: Lua
     `--root ${quotedArgument(launcher.directory)}`,
     `--exe ${quotedArgument(launcher.executable)}`,
     `--signal ${signalToken}`,
-    '--timeout 45',
+    '--timeout 300',
   ].join(' ');
   apps.SetShortcutName?.(appId, gameName);
   apps.SetShortcutExe?.(appId, launcher.helperExecutable);
@@ -334,10 +340,24 @@ async function syncLuaToolsApp(game: LuaToolsGame | number | string): Promise<Sh
   const signalToken = configureMonitorShortcut(cache.appId, name, launcher);
   if (created) hideMonitorShortcut(cache.appId);
   try {
-    await syncShortcutArtwork(sourceAppId, cache.appId);
+    await callBackend<number>('prepare_lua_tools_artwork', {
+      appid: sourceAppId,
+      shortcut_appid: cache.appId,
+    });
   } catch (error) {
-    console.warn('[Lua Tools Activity] Não foi possível aplicar as artes oficiais:', error);
+    console.warn('[Lua Tools Activity] Cópia local da arte indisponível:', error);
   }
+  const artworkReady = (async () => {
+    try {
+      await syncShortcutArtwork(sourceAppId, cache.appId);
+    } catch (error) {
+      console.warn('[Lua Tools Activity] Não foi possível aplicar as artes oficiais:', error);
+    }
+  })();
+  await Promise.race([
+    artworkReady,
+    new Promise<void>((resolve) => window.setTimeout(resolve, 1200)),
+  ]);
   rememberShortcut(cache.appId, cache.runGameId);
   return { ...cache, name, sourceAppId, reused, signalToken };
 }
@@ -442,17 +462,13 @@ async function launchFromSteamUrlShortcut(sourceAppId: number, url: string) {
       return;
     }
     console.info(`[Lua Tools Activity] AppID ${sourceAppId}: atalho Steam interceptado (${url})`);
+    originalSteamRunGame?.(String(sourceAppId), '', -1, STEAM_URL_RUN_GAME_ID_OR_JUMPLIST);
     const monitor = await launchLuaToolsApp({ appId: sourceAppId });
     if (!await waitForMonitorStart(monitor)) {
       throw new Error('A Steam não confirmou a inicialização do monitor.');
     }
-    // The process has started; allow Steam to finish recording its action
-    // before handing the real game back to the native launcher.
-    await new Promise((resolve) => window.setTimeout(resolve, 250));
-    originalSteamRunGame?.(String(sourceAppId), '', -1, STEAM_URL_RUN_GAME_ID_OR_JUMPLIST);
   } catch (error) {
-    console.warn('[Lua Tools Activity] Status do atalho indisponível; abrindo o jogo normalmente:', error);
-    originalSteamRunGame?.(String(sourceAppId), '', -1, STEAM_URL_RUN_GAME_ID_OR_JUMPLIST);
+    console.warn('[Lua Tools Activity] Monitor de status indisponível; o jogo já foi iniciado:', error);
   } finally {
     window.setTimeout(() => shortcutLaunchesInFlight.delete(sourceAppId), 5000);
   }
