@@ -1,11 +1,13 @@
 name: Validate and package
 on:
   push:
+    tags:
+      - 'v*'
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   validate:
@@ -23,3 +25,19 @@ jobs:
           name: non-steam-activity-packages
           path: dist/*
           if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: non-steam-activity-packages
+          path: dist
+      - name: Publicar release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Non-Steam Activity ${{ github.ref_name }}
+          generate_release_notes: true
+          files: dist/*
