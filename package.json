@@ -1,6 +1,6 @@
 {
   "name": "lua-tools-activity",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Millennium plugin that publishes Lua games as Steam activity.",
   "type": "module",
   "main": "./frontend/index.tsx",

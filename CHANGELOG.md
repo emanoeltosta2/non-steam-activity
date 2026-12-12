@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5
+
+- Treat a missing `config/stplug-in` folder as an empty Lua Tools library instead of a plugin error. This is expected after a clean Steam installation before Lua Tools adds a game.
+
 ## 1.0.4
 
 - Allow five minutes for Steam to launch the Lua Tools game before the activity monitor times out.

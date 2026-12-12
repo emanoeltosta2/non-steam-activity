@@ -288,6 +288,14 @@ end
 ---@return string
 function get_lua_tools_appids()
     local directory = millennium.steam_path() .. "\\config\\stplug-in"
+    -- This directory does not exist on a clean Steam install until Lua Tools
+    -- adds its first game. Treat that expected state as an empty library,
+    -- rather than logging an error that marks the whole plugin unhealthy.
+    if not fs.is_directory(directory) then
+        logger:info("Lua Tools Activity: pasta stplug-in ainda não existe; nenhum jogo Lua Tools encontrado")
+        return ""
+    end
+
     local entries, error_message = fs.list(directory)
 
     if not entries then
